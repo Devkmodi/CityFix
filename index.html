@@ -1,0 +1,2329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CityFix - Ahmedabad | Civic Transparency & Public Asset Portal</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  
+  <!-- Leaflet.js CSS & JS for Interactive Ahmedabad Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  
+  <!-- Chart.js for Nagarpalika Public Funds Visualization -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+          colors: {
+            civic: {
+              navy: '#0B1F3A',
+              navyMid: '#13315C',
+              teal: '#0D7377',
+              tealLight: '#14A098',
+              saffron: '#F59E0B',
+              amberDark: '#D97706',
+              slate: '#F4F7FA'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Custom scrollbar, map styling & micro-interactions */
+    body {
+      background-color: #F4F7FA;
+      color: #1E293B;
+    }
+    #ahmedabad-map {
+      height: 100%;
+      min-height: 520px;
+      width: 100%;
+      z-index: 10;
+    }
+    .custom-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      color: white;
+      font-weight: bold;
+      box-shadow: 0 6px 16px rgba(11, 31, 58, 0.35);
+      border: 2.5px solid #ffffff;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .custom-marker:hover {
+      transform: scale(1.22);
+      z-index: 999 !important;
+    }
+    .pulse-alert-marker {
+      animation: markerPulse 1.8s infinite;
+    }
+    @keyframes markerPulse {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75); }
+      70% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1F5F9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: slideIn 0.3s ease-out forwards;
+    }
+    /* Subtle Gujarat Jali architectural pattern overlay */
+    .jali-pattern {
+      background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+      background-size: 18px 18px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+
+  <!-- Top Civic Helplines & Official Portal Banner -->
+  <div class="bg-[#061324] text-slate-200 text-xs py-2 px-4 border-b border-slate-800/80">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <span class="inline-flex items-center gap-1.5 font-semibold text-amber-400">
+          <i class="fa-solid fa-landmark"></i> Amdavad Municipal Corporation (AMC) — Open Civic Data Portal
+        </span>
+        <span class="hidden md:inline text-slate-600">|</span>
+        <span class="hidden md:inline text-slate-300">UNESCO World Heritage City • FY 2026–27 Public Asset & Budget Ledger</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="inline-flex items-center gap-1.5 text-emerald-400 font-medium">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Live GIS Telemetry
+        </span>
+        <button onclick="resetDemoStorage()" title="Update comments & custom pins" class="hidden sm:inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 px-2 py-0.5 rounded-full transition">
+          <i class="fa-solid fa-rotate-left"></i> Update
+        </button>
+        <span class="bg-slate-800/90 border border-slate-700 px-2.5 py-0.5 rounded-full text-amber-300 font-semibold">
+          <i class="fa-solid fa-phone-volume mr-1"></i> AMC CCRS: 155303
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Sticky Header & Navigation -->
+  <header class="bg-civic-navy/95 backdrop-blur-md text-white sticky top-0 z-40 shadow-lg border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between py-3 gap-3">
+        <!-- Logo & Tagline -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3 cursor-pointer group" onclick="switchTab('map')">
+            <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 via-civic-tealLight to-civic-teal p-[1.5px] shadow-md group-hover:scale-105 transition">
+              <div class="w-full h-full bg-civic-navy rounded-[14px] flex items-center justify-center">
+                <i class="fa-solid fa-archway text-xl text-amber-400"></i>
+              </div>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 class="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+                  City<span class="text-amber-400">Fix</span>
+                </h1>
+                <span class="text-[10px] uppercase tracking-widest font-extrabold bg-gradient-to-r from-amber-500/25 to-teal-500/25 text-amber-300 border border-amber-400/40 px-2.5 py-0.5 rounded-full">
+                  Amdavad • ગુજરાત
+                </span>
+              </div>
+              <p class="text-xs text-slate-300">Civic Transparency, Public Assets & Nagarpalika Audit</p>
+            </div>
+          </div>
+
+          <!-- Mobile Quick Action -->
+          <button onclick="switchTab('report')" class="lg:hidden bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs px-3.5 py-2 rounded-xl shadow transition">
+            <i class="fa-solid fa-bullhorn mr-1"></i> Report
+          </button>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <nav class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 lg:pb-0" aria-label="Main Navigation">
+          <button id="nav-map" onclick="switchTab('map')" class="nav-btn active-nav flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition bg-civic-teal text-white shadow">
+            <i class="fa-solid fa-map-location-dot"></i> Interactive City Map
+          </button>
+          <button id="nav-directory" onclick="switchTab('directory')" class="nav-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition text-slate-200 hover:bg-white/10">
+            <i class="fa-solid fa-building-columns"></i> Public Assets Directory
+          </button>
+          <button id="nav-funds" onclick="switchTab('funds')" class="nav-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition text-slate-200 hover:bg-white/10">
+            <i class="fa-solid fa-indian-rupee-sign"></i> Nagarpalika & Funds
+          </button>
+          <button id="nav-report" onclick="switchTab('report')" class="nav-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition text-slate-200 hover:bg-white/10">
+            <i class="fa-solid fa-comments"></i> Report / Citizen Wall
+          </button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================= -->
+  <!-- STUNNING AHMEDABAD CIVIC HERO BANNER (FIRST IMPRESSION)   -->
+  <!-- ========================================================= -->
+  <section id="ahmedabad-hero" class="relative overflow-hidden bg-civic-navy text-white border-b border-slate-800">
+    <!-- High-resolution Curated Ahmedabad Architectural & Skyline Background with Fallback -->
+    <div class="absolute inset-0 z-0">
+      <img
+        src="https://images.unsplash.com/photo-1587474260584-136574528ed5?auto=format&fit=crop&w=1920&q=80"
+        onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1595658658481-d53d3f999875?auto=format&fit=crop&w=1920&q=80';"
+        alt="Ahmedabad Heritage & Urban Skyline"
+        class="w-full h-full object-cover object-center opacity-35 scale-105 transition-transform duration-1000"
+      />
+      <!-- Rich Layered Gradient: Royal Navy -> Sabarmati Teal -> Subtle Saffron Glow -->
+      <div class="absolute inset-0 bg-gradient-to-r from-[#07162B] via-[#0B1F3A]/90 to-[#0D7377]/75"></div>
+      <div class="absolute inset-0 jali-pattern opacity-60"></div>
+    </div>
+
+    <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-10">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
+        
+        <!-- Left 7 Cols: Headline, Search & Primary CTAs -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-400/40 px-3 py-1 rounded-full backdrop-blur-sm">
+              <i class="fa-solid fa-star-of-life text-amber-400"></i> Apnu Amdavad • Open Civic Governance
+            </span>
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold bg-white/10 text-teal-200 border border-white/15 px-3 py-1 rounded-full backdrop-blur-sm">
+              <i class="fa-solid fa-shield-halved text-teal-300"></i> 7 Zones • 48 Wards Audited
+            </span>
+          </div>
+
+          <h2 class="font-display text-2xl sm:text-4xl lg:text-[40px] font-extrabold tracking-tight leading-[1.15] text-white">
+            Every Rupee & Every Public Asset in <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-amber-400 to-teal-300">Ahmedabad</span>, Accountable to You.
+          </h2>
+
+          <p class="text-sm sm:text-base text-slate-200/90 max-w-2xl leading-relaxed">
+            Explore geo-tagged Janmarg BRTS hubs, smart E-toilets, municipal hospitals, flyovers, and ₹18,518 Crore AMC budget allocations—or drop a live pin to report civic issues in your ward.
+          </p>
+
+          <!-- Instant Hero Quick Search Bar -->
+          <div class="relative max-w-xl pt-1">
+            <div class="flex items-center bg-white/95 backdrop-blur-md rounded-2xl p-1.5 shadow-2xl border border-white/30">
+              <div class="pl-3.5 pr-2 text-civic-teal">
+                <i class="fa-solid fa-magnifying-glass"></i>
+              </div>
+              <input
+                type="text"
+                id="hero-quick-search"
+                oninput="handleHeroSearch(this.value)"
+                onfocus="handleHeroSearch(this.value)"
+                placeholder="Search BRTS station, Riverfront washroom, VS Hospital, contractor..."
+                class="w-full bg-transparent text-slate-900 placeholder-slate-400 text-xs sm:text-sm py-2 px-1 focus:outline-none font-medium"
+              />
+              <button onclick="switchTab('map')" class="bg-civic-navy hover:bg-civic-teal text-white text-xs font-bold px-4 py-2.5 rounded-xl transition shrink-0">
+                Locate
+              </button>
+            </div>
+            <!-- Live Search Autocomplete Dropdown -->
+            <div id="hero-search-results" class="hidden absolute left-0 right-0 mt-2 bg-white text-slate-800 rounded-2xl shadow-2xl border border-slate-200 overflow-hidden z-50 max-h-64 overflow-y-auto"></div>
+          </div>
+
+          <!-- Primary Action Buttons -->
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            <button onclick="activateDropPinMode()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-lg shadow-amber-500/20 transition flex items-center gap-2">
+              <i class="fa-solid fa-location-crosshairs"></i> Drop Issue Pin on Map
+            </button>
+            <button onclick="switchTab('funds')" class="bg-white/10 hover:bg-white/20 text-white border border-white/25 backdrop-blur-sm font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition flex items-center gap-2">
+              <i class="fa-solid fa-chart-pie text-amber-300"></i> Inspect ₹18,518 Cr Budget
+            </button>
+            <button onclick="toggleHeroBanner()" class="text-xs text-slate-300 hover:text-white underline underline-offset-4 ml-1">
+              Minimize Banner
+            </button>
+          </div>
+        </div>
+
+        <!-- Right 5 Cols: Iconic Ahmedabad Visual Showcase Cards -->
+        <div class="lg:col-span-5 space-y-3">
+          <div class="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-3.5 shadow-2xl">
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                <i class="fa-solid fa-compass"></i> Ahmedabad Landmark Spotlights
+              </span>
+              <span class="text-[11px] text-slate-300">Click to fly on map</span>
+            </div>
+
+            <!-- 2x2 Visual Landmark Grid -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <!-- Card 1: Sabarmati Riverfront -->
+              <div onclick="jumpToMapAsset('AMC-WR-02')" class="group cursor-pointer relative h-28 rounded-xl overflow-hidden border border-white/20 shadow">
+                <img
+                  src="https://images.unsplash.com/photo-1627894483216-2138af692e32?auto=format&fit=crop&w=600&q=75"
+                  onerror="this.onerror=null; this.src='https://placehold.co/400x240/0D7377/FFFFFF?text=Sabarmati+Riverfront';"
+                  alt="Sabarmati Riverfront Promenade"
+                  class="w-full h-full object-cover group-hover:scale-110 transition duration-500"
+                />
+                <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/30 to-transparent"></div>
+                <div class="absolute bottom-2 left-2.5 right-2.5">
+                  <span class="text-[9px] font-bold uppercase bg-teal-500/90 text-white px-1.5 py-0.5 rounded">Central Zone</span>
+                  <p class="text-xs font-bold text-white leading-tight mt-0.5">Sabarmati Riverfront</p>
+                  <p class="text-[10px] text-amber-300">Smart E-Toilet • ★ 4.7</p>
+                </div>
+              </div>
+
+              <!-- Card 2: Kankaria Lakefront -->
+              <div onclick="jumpToMapAsset('AMC-WR-04')" class="group cursor-pointer relative h-28 rounded-xl overflow-hidden border border-white/20 shadow">
+                <img
+                  src="https://images.unsplash.com/photo-1609947017136-9daf32a5eb16?auto=format&fit=crop&w=600&q=75"
+                  onerror="this.onerror=null; this.src='https://placehold.co/400x240/0B1F3A/FFFFFF?text=Kankaria+Lakefront';"
+                  alt="Kankaria Lakefront Ahmedabad"
+                  class="w-full h-full object-cover group-hover:scale-110 transition duration-500"
+                />
+                <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/30 to-transparent"></div>
+                <div class="absolute bottom-2 left-2.5 right-2.5">
+                  <span class="text-[9px] font-bold uppercase bg-amber-500/90 text-slate-950 px-1.5 py-0.5 rounded">South Zone</span>
+                  <p class="text-xs font-bold text-white leading-tight mt-0.5">Kankaria Lakefront</p>
+                  <p class="text-[10px] text-amber-300">Gate-1 Complex • ₹1.85 Cr</p>
+                </div>
+              </div>
+
+              <!-- Card 3: Janmarg BRTS Corridor -->
+              <div onclick="jumpToMapAsset('AMC-BRTS-01')" class="group cursor-pointer relative h-28 rounded-xl overflow-hidden border border-white/20 shadow">
+                <img
+                  src="https://images.unsplash.com/photo-1570125909232-eb263c188f7e?auto=format&fit=crop&w=600&q=75"
+                  onerror="this.onerror=null; this.src='https://placehold.co/400x240/2563EB/FFFFFF?text=Janmarg+BRTS+Hub';"
+                  alt="Ahmedabad Janmarg BRTS Transit"
+                  class="w-full h-full object-cover group-hover:scale-110 transition duration-500"
+                />
+                <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/30 to-transparent"></div>
+                <div class="absolute bottom-2 left-2.5 right-2.5">
+                  <span class="text-[9px] font-bold uppercase bg-blue-600/90 text-white px-1.5 py-0.5 rounded">Transit Hub</span>
+                  <p class="text-xs font-bold text-white leading-tight mt-0.5">Nehrunagar BRTS</p>
+                  <p class="text-[10px] text-amber-300">₹14.80 Cr • ★ 4.5</p>
+                </div>
+              </div>
+
+              <!-- Card 4: Heritage & Cultural Libraries -->
+              <div onclick="jumpToMapAsset('AMC-LIB-07')" class="group cursor-pointer relative h-28 rounded-xl overflow-hidden border border-white/20 shadow">
+                <img
+                  src="https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?auto=format&fit=crop&w=600&q=75"
+                  onerror="this.onerror=null; this.src='https://placehold.co/400x240/7C3AED/FFFFFF?text=MJ+Heritage+Library';"
+                  alt="M.J. Public Library Ellisbridge"
+                  class="w-full h-full object-cover group-hover:scale-110 transition duration-500"
+                />
+                <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/30 to-transparent"></div>
+                <div class="absolute bottom-2 left-2.5 right-2.5">
+                  <span class="text-[9px] font-bold uppercase bg-purple-600/90 text-white px-1.5 py-0.5 rounded">Heritage</span>
+                  <p class="text-xs font-bold text-white leading-tight mt-0.5">M.J. Public Library</p>
+                  <p class="text-[10px] text-amber-300">Ellisbridge • ★ 4.8</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Civic Telemetry KPI Strip -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-6 pt-5 border-t border-white/15">
+        <div class="bg-white/10 backdrop-blur-md px-3.5 py-2.5 rounded-xl border border-white/15 flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-300 flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-sack-dollar text-base"></i>
+          </div>
+          <div>
+            <p class="text-[11px] text-slate-300">Total AMC Budget 2026–27</p>
+            <p class="font-display font-extrabold text-white text-sm sm:text-base">₹18,518 Crore</p>
+          </div>
+        </div>
+
+        <div class="bg-white/10 backdrop-blur-md px-3.5 py-2.5 rounded-xl border border-white/15 flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-teal-400/20 text-teal-300 flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-map-pin text-base"></i>
+          </div>
+          <div>
+            <p class="text-[11px] text-slate-300">Geo-Tagged Assets & Pins</p>
+            <p class="font-display font-extrabold text-white text-sm sm:text-base" id="stat-assets-count">14 Active Hubs</p>
+          </div>
+        </div>
+
+        <div class="bg-white/10 backdrop-blur-md px-3.5 py-2.5 rounded-xl border border-white/15 flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-emerald-400/20 text-emerald-300 flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-circle-check text-base"></i>
+          </div>
+          <div>
+            <p class="text-[11px] text-slate-300">Citizen Audits & Reports</p>
+            <p class="font-display font-extrabold text-white text-sm sm:text-base" id="stat-resolved-count">14,908 (94.3%)</p>
+          </div>
+        </div>
+
+        <div class="bg-white/10 backdrop-blur-md px-3.5 py-2.5 rounded-xl border border-white/15 flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-sky-400/20 text-sky-300 flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-restroom text-base"></i>
+          </div>
+          <div>
+            <p class="text-[11px] text-slate-300">E-Toilets & BRTS Stations</p>
+            <p class="font-display font-extrabold text-white text-sm sm:text-base">410+ Active Units</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Collapsed Hero Expand Bar (Shown only when Hero is minimized) -->
+  <div id="hero-collapsed-bar" class="hidden bg-gradient-to-r from-civic-navy to-civic-teal text-white py-2 px-4 border-b border-white/10">
+    <div class="max-w-7xl mx-auto flex items-center justify-between text-xs">
+      <span class="font-semibold"><i class="fa-solid fa-archway text-amber-400 mr-1.5"></i> Apnu Amdavad Civic Transparency Portal • AMC Budget FY 2026–27: ₹18,518 Cr</span>
+      <button onclick="toggleHeroBanner()" class="bg-white/15 hover:bg-white/25 px-3 py-1 rounded-lg font-bold transition">
+        <i class="fa-solid fa-chevron-down mr-1"></i> Show Ahmedabad Spotlight
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast Notification Banner (Replaces alert()) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ========================================================= -->
+  <!-- DROP ISSUE PIN MODAL (NON-BLOCKING IN-APP DRAWER/MODAL)   -->
+  <!-- ========================================================= -->
+  <div id="drop-pin-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-5 space-y-4 animate-fade-in">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center">
+            <i class="fa-solid fa-location-dot"></i>
+          </div>
+          <div>
+            <h3 class="font-display font-bold text-base text-civic-navy">Pin New Civic Issue on Map</h3>
+            <p class="text-[11px] text-slate-500 font-mono" id="pin-coords-label">Lat: 23.0258, Lng: 72.5714</p>
+          </div>
+        </div>
+        <button onclick="closeDropPinModal()" class="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <form onsubmit="submitNewMapPin(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Issue Title / Landmark *</label>
+          <input type="text" id="pin-title" required placeholder="e.g. Broken Streetlight near Helmet Cross Road" class="w-full text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-civic-teal" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Category *</label>
+            <select id="pin-category" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-civic-teal">
+              <option value="Citizen Issue Alert">Citizen Issue Alert (Road/Light/Waste)</option>
+              <option value="Public Washroom">Public Washroom</option>
+              <option value="Public Bus Stand">Public Bus Stand</option>
+              <option value="Parks & Gardens">Parks & Gardens</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">AMC Zone *</label>
+            <select id="pin-zone" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-civic-teal">
+              <option value="West Zone">West Zone</option>
+              <option value="Central Zone">Central Zone</option>
+              <option value="North-West Zone">North-West Zone</option>
+              <option value="South-West Zone">South-West Zone</option>
+              <option value="East Zone">East Zone</option>
+              <option value="South Zone">South Zone</option>
+              <option value="North Zone">North Zone</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Your Name *</label>
+          <input type="text" id="pin-reporter" required placeholder="e.g. Dhruv Shah" class="w-full text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-civic-teal" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Issue Description *</label>
+          <textarea id="pin-desc" rows="2" required placeholder="Describe pothole depth, garbage accumulation, or water leak..." class="w-full text-sm bg-slate-50 border border-slate-300 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-civic-teal"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeDropPinModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button type="submit" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow transition">
+            <i class="fa-solid fa-thumbtack mr-1"></i> Publish Live Pin
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT AREA -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ========================================================= -->
+    <!-- VIEW 1: INTERACTIVE AHMEDABAD CITY MAP & ASSET INSPECTOR  -->
+    <!-- ========================================================= -->
+    <section id="view-map" class="animate-fade-in space-y-4">
+      
+      <!-- Drop Pin Active Banner -->
+      <div id="drop-pin-banner" class="hidden bg-amber-50 border-2 border-amber-400 text-amber-950 px-4 py-3 rounded-2xl flex flex-wrap items-center justify-between gap-2 shadow-sm">
+        <div class="flex items-center gap-2.5 text-xs sm:text-sm font-semibold">
+          <span class="w-7 h-7 rounded-full bg-amber-500 text-white flex items-center justify-center animate-bounce">
+            <i class="fa-solid fa-location-dot"></i>
+          </span>
+          <span><strong>Pin-Drop Mode Active:</strong> Click anywhere on the Ahmedabad map to report a road pothole, streetlight outage, or sanitation issue!</span>
+        </div>
+        <button onclick="cancelDropPinMode()" class="bg-amber-900 text-white text-xs font-bold px-3 py-1.5 rounded-xl hover:bg-amber-950 transition">
+          Exit Pin Mode
+        </button>
+      </div>
+
+      <!-- Map Filter Pills & Zone Selector -->
+      <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-col gap-3">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h2 class="font-display text-lg font-bold text-civic-navy flex items-center gap-2">
+              <i class="fa-solid fa-map-pin text-civic-teal"></i> Ahmedabad Public Asset & Civic Audit Map
+            </h2>
+            <p class="text-xs text-slate-500">Click any marker across Ahmedabad's 7 Zones to inspect allocated funds, contractor details, hygiene ratings & post live reviews.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="map-zone-filter" onchange="applyMapFilters()" class="text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-civic-teal">
+              <option value="ALL">All 7 AMC Zones</option>
+              <option value="West Zone">West Zone (Navrangpura / Paldi)</option>
+              <option value="Central Zone">Central Zone (Riverfront / Lal Darwaja)</option>
+              <option value="East Zone">East Zone (Nikol / Odhav)</option>
+              <option value="North-West Zone">North-West Zone (Bodakdev / Chandlodia)</option>
+              <option value="South-West Zone">South-West Zone (Iscon / Prahladnagar)</option>
+              <option value="South Zone">South Zone (Maninagar / Kankaria)</option>
+              <option value="North Zone">North Zone (Naroda / Motera)</option>
+            </select>
+
+            <button onclick="locateNearestFacilities()" class="text-xs bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 font-semibold px-3 py-2 rounded-xl transition">
+              <i class="fa-solid fa-compass mr-1"></i> Nearest Washroom & Bus
+            </button>
+
+            <button id="map-theme-btn" onclick="toggleMapTiles()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3 py-2 rounded-xl transition">
+              <i class="fa-solid fa-layer-group mr-1"></i> Dark Map
+            </button>
+
+            <button onclick="resetMapView()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3 py-2 rounded-xl transition">
+              <i class="fa-solid fa-crosshairs mr-1"></i> Center City
+            </button>
+          </div>
+        </div>
+
+        <!-- Category Filter Pills -->
+        <div id="category-pills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1">
+          <button data-cat="ALL" onclick="setMapCategory('ALL')" class="cat-pill active-pill px-3.5 py-1.5 rounded-full text-xs font-semibold bg-civic-navy text-white shadow-sm whitespace-nowrap transition">
+            All Assets
+          </button>
+          <button data-cat="Public Bus Stand" onclick="setMapCategory('Public Bus Stand')" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 whitespace-nowrap transition">
+            <i class="fa-solid fa-bus text-blue-600 mr-1"></i> Public Bus Stands (AMTS / BRTS)
+          </button>
+          <button data-cat="Public Washroom" onclick="setMapCategory('Public Washroom')" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 whitespace-nowrap transition">
+            <i class="fa-solid fa-restroom text-teal-600 mr-1"></i> Public Washrooms & E-Toilets
+          </button>
+          <button data-cat="Parks & Gardens" onclick="setMapCategory('Parks & Gardens')" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 whitespace-nowrap transition">
+            <i class="fa-solid fa-tree text-emerald-600 mr-1"></i> Parks & Gardens
+          </button>
+          <button data-cat="Hospitals & UHC" onclick="setMapCategory('Hospitals & UHC')" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 whitespace-nowrap transition">
+            <i class="fa-solid fa-hospital text-rose-600 mr-1"></i> Hospitals & UHC
+          </button>
+          <button data-cat="Flyovers & Infrastructure" onclick="setMapCategory('Flyovers & Infrastructure')" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 whitespace-nowrap transition">
+            <i class="fa-solid fa-bridge text-amber-600 mr-1"></i> Flyovers & Infrastructure
+          </button>
+          <button data-cat="Libraries & Community Halls" onclick="setMapCategory('Libraries & Community Halls')" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 whitespace-nowrap transition">
+            <i class="fa-solid fa-book-open text-purple-600 mr-1"></i> Libraries & Halls
+          </button>
+          <button data-cat="Citizen Issue Alert" onclick="setMapCategory('Citizen Issue Alert')" class="cat-pill px-3.5 py-1.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 whitespace-nowrap transition">
+            <i class="fa-solid fa-triangle-exclamation text-rose-600 mr-1"></i> Citizen Issue Pins
+          </button>
+        </div>
+      </div>
+
+      <!-- Map + Inspector Split Container -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        
+        <!-- Left 7 Cols: Interactive Leaflet Map -->
+        <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden relative flex flex-col" style="height: 690px;">
+          <div id="ahmedabad-map" class="flex-1"></div>
+          
+          <!-- Floating Map Legend & Quick Pin Trigger -->
+          <div class="bg-white/95 backdrop-blur px-4 py-2.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 z-20">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span> Bus</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-teal-600"></span> Washroom</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span> Park</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-600"></span> Hospital</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Flyover</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-purple-600"></span> Library</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-600"></span> Issue Pin</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="activateDropPinMode()" class="text-[11px] font-bold text-rose-600 hover:underline">
+                + Drop Issue Pin
+              </button>
+              <span class="text-slate-300">|</span>
+              <span class="font-semibold text-civic-navy" id="visible-marker-count">Showing 14 Assets</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right 5 Cols: Asset Inspector Drawer & Live Citizen Comments -->
+        <div id="asset-inspector-panel" class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col" style="max-height: 690px;">
+          <!-- Dynamically populated by renderAssetInspector(assetId) -->
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 2: PUBLIC ASSETS DIRECTORY (BUS STANDS, WASHROOMS..) -->
+    <!-- ========================================================= -->
+    <section id="view-directory" class="hidden animate-fade-in space-y-5">
+      <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h2 class="font-display text-xl font-bold text-civic-navy">Ahmedabad Public Assets Directory</h2>
+            <p class="text-sm text-slate-500">Filter AMTS/BRTS Janmarg Bus Stands, Pay & Use / Free E-Toilets, Parks, Hospitals, and Civic Infrastructure.</p>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <div class="relative">
+              <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-400 text-sm"></i>
+              <input type="text" id="dir-search" oninput="renderDirectory()" placeholder="Search ward, bus stand, washroom..." class="pl-9 pr-4 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-civic-teal" />
+            </div>
+            <select id="dir-category" onchange="renderDirectory()" class="text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-civic-teal">
+              <option value="ALL">All Asset Categories</option>
+              <option value="Public Bus Stand">Public Bus Stands (BRTS/AMTS)</option>
+              <option value="Public Washroom">Public Washrooms & E-Toilets</option>
+              <option value="Parks & Gardens">Parks & Gardens</option>
+              <option value="Hospitals & UHC">Hospitals & UHC</option>
+              <option value="Flyovers & Infrastructure">Flyovers & Infrastructure</option>
+              <option value="Libraries & Community Halls">Libraries & Community Halls</option>
+              <option value="Citizen Issue Alert">Citizen Issue Pins</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Quick Category Highlight Badges -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4 pt-4 border-t border-slate-100">
+          <div onclick="quickFilterDir('Public Bus Stand')" class="cursor-pointer bg-blue-50/70 hover:bg-blue-50 border border-blue-200 p-3 rounded-xl flex items-center gap-3 transition">
+            <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center text-lg">
+              <i class="fa-solid fa-bus"></i>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-blue-950">Public Bus Stands</h3>
+              <p class="text-xs text-blue-700">Janmarg BRTS & AMTS Terminus Audit</p>
+            </div>
+          </div>
+
+          <div onclick="quickFilterDir('Public Washroom')" class="cursor-pointer bg-teal-50/70 hover:bg-teal-50 border border-teal-200 p-3 rounded-xl flex items-center gap-3 transition">
+            <div class="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center text-lg">
+              <i class="fa-solid fa-restroom"></i>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-teal-950">Public Washrooms</h3>
+              <p class="text-xs text-teal-700">Live Hygiene Score & Free/Paid Status</p>
+            </div>
+          </div>
+
+          <div onclick="quickFilterDir('ALL')" class="cursor-pointer bg-amber-50/70 hover:bg-amber-50 border border-amber-200 p-3 rounded-xl flex items-center gap-3 transition">
+            <div class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center text-lg">
+              <i class="fa-solid fa-building-shield"></i>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-amber-950">All Civic Assets</h3>
+              <p class="text-xs text-amber-800">Hospitals, Flyovers, Gardens & Libraries</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cards Grid -->
+      <div id="directory-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 3: NAGARPALIKA (AMC) & PUBLIC FUNDS DASHBOARD        -->
+    <!-- ========================================================= -->
+    <section id="view-funds" class="hidden animate-fade-in space-y-6">
+      
+      <!-- Top Budget Overview Header -->
+      <div class="bg-gradient-to-r from-civic-navy via-[#143760] to-civic-teal text-white p-6 rounded-2xl shadow-md">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider bg-amber-400/20 text-amber-300 px-2.5 py-1 rounded-full border border-amber-400/30">
+              Amdavad Municipal Corporation (Nagarpalika) Financial Ledger
+            </span>
+            <h2 class="font-display text-2xl sm:text-3xl font-extrabold mt-2">AMC Approved Budget FY 2026–27: ₹18,518 Crore</h2>
+            <p class="text-sm text-slate-200 mt-1 max-w-3xl">
+              Complete public expenditure transparency across Capital Infrastructure, Healthcare Modernization, Public Transit, Storm Water Drainage, and Urban Sanitation.
+            </p>
+          </div>
+          <div class="grid grid-cols-2 gap-3 shrink-0">
+            <div class="bg-white/10 backdrop-blur border border-white/15 p-3.5 rounded-xl">
+              <p class="text-xs text-slate-200">Capital Expenditure</p>
+              <p class="font-display text-xl font-bold text-amber-300">₹10,842 Cr</p>
+              <p class="text-[11px] text-emerald-300">58.5% Development Works</p>
+            </div>
+            <div class="bg-white/10 backdrop-blur border border-white/15 p-3.5 rounded-xl">
+              <p class="text-xs text-slate-200">Revenue Expenditure</p>
+              <p class="font-display text-xl font-bold text-teal-200">₹7,676 Cr</p>
+              <p class="text-[11px] text-slate-200">41.5% Ops & Maintenance</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts & Flagship Allocations Row -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Chart.js Doughnut Breakdown -->
+        <div class="lg:col-span-5 bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col justify-between">
+          <div>
+            <h3 class="font-display text-base font-bold text-civic-navy">Sector-Wise Public Funds Allocation</h3>
+            <p class="text-xs text-slate-500">Major capital outlay buckets in ₹ Crores (FY 2026–27)</p>
+          </div>
+          <div class="relative h-64 my-4 flex items-center justify-center">
+            <canvas id="budgetChart"></canvas>
+          </div>
+          <div class="text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+            <i class="fa-solid fa-circle-info text-civic-teal mr-1"></i> Audit data sourced from AMC Standing Committee approved budget schedules.
+          </div>
+        </div>
+
+        <!-- Flagship 2026-27 Budget Progress Bars -->
+        <div class="lg:col-span-7 bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+          <div>
+            <h3 class="font-display text-base font-bold text-civic-navy">Key Public Fund Allocations & Utilization Progress</h3>
+            <p class="text-xs text-slate-500">Real-time disbursement tracking of flagship Ahmedabad infrastructure projects</p>
+          </div>
+
+          <div class="space-y-4">
+            <div>
+              <div class="flex justify-between text-xs sm:text-sm font-semibold mb-1">
+                <span class="text-slate-800">1. Nehrunagar–Iscon Elevated Corridor (Traffic & Flyovers)</span>
+                <span class="text-civic-navy">₹1,000 Cr <span class="text-slate-400 font-normal">(38% Utilized)</span></span>
+              </div>
+              <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+                <div class="bg-amber-500 h-2.5 rounded-full" style="width: 38%"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs sm:text-sm font-semibold mb-1">
+                <span class="text-slate-800">2. Railway Crossing Overbridges & Underpasses (7 Bridges)</span>
+                <span class="text-civic-navy">₹775 Cr <span class="text-slate-400 font-normal">(62% Utilized)</span></span>
+              </div>
+              <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+                <div class="bg-blue-600 h-2.5 rounded-full" style="width: 62%"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs sm:text-sm font-semibold mb-1">
+                <span class="text-slate-800">3. VS Hospital Modernization & Nikol Super Speciality Hospital</span>
+                <span class="text-civic-navy">₹262.85 Cr <span class="text-slate-400 font-normal">(54% Utilized)</span></span>
+              </div>
+              <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+                <div class="bg-rose-500 h-2.5 rounded-full" style="width: 54%"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs sm:text-sm font-semibold mb-1">
+                <span class="text-slate-800">4. Multi-Sport Complexes & 100 Garden Yoga Centers</span>
+                <span class="text-civic-navy">₹211 Cr <span class="text-slate-400 font-normal">(71% Utilized)</span></span>
+              </div>
+              <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+                <div class="bg-emerald-500 h-2.5 rounded-full" style="width: 71%"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs sm:text-sm font-semibold mb-1">
+                <span class="text-slate-800">5. Storm Water Drainage, Smart E-Toilets & BRTS Fleet Upgrade</span>
+                <span class="text-civic-navy">₹195 Cr <span class="text-slate-400 font-normal">(84% Utilized)</span></span>
+              </div>
+              <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+                <div class="bg-civic-teal h-2.5 rounded-full" style="width: 84%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Zone Performance Scorecard Strip -->
+      <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="font-display text-base font-bold text-civic-navy">AMC 7-Zone Civic Hygiene & Resolution Scorecard</h3>
+            <p class="text-xs text-slate-500">Comparative citizen satisfaction & complaint turnaround across administrative zones</p>
+          </div>
+          <span class="text-[11px] font-bold text-civic-teal bg-teal-50 px-3 py-1 rounded-full border border-teal-200">Swachh Survekshan Benchmark</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-xs">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+            <p class="font-bold text-civic-navy">West Zone</p>
+            <p class="text-emerald-600 font-extrabold text-base mt-0.5">96.4%</p>
+            <p class="text-[10px] text-slate-500">Avg Rating ★ 4.7</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+            <p class="font-bold text-civic-navy">North-West</p>
+            <p class="text-emerald-600 font-extrabold text-base mt-0.5">95.1%</p>
+            <p class="text-[10px] text-slate-500">Avg Rating ★ 4.5</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+            <p class="font-bold text-civic-navy">Central Zone</p>
+            <p class="text-teal-600 font-extrabold text-base mt-0.5">94.8%</p>
+            <p class="text-[10px] text-slate-500">Avg Rating ★ 4.5</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+            <p class="font-bold text-civic-navy">South-West</p>
+            <p class="text-teal-600 font-extrabold text-base mt-0.5">93.9%</p>
+            <p class="text-[10px] text-slate-500">Avg Rating ★ 4.4</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+            <p class="font-bold text-civic-navy">South Zone</p>
+            <p class="text-amber-600 font-extrabold text-base mt-0.5">92.2%</p>
+            <p class="text-[10px] text-slate-500">Avg Rating ★ 4.1</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+            <p class="font-bold text-civic-navy">East Zone</p>
+            <p class="text-amber-600 font-extrabold text-base mt-0.5">91.7%</p>
+            <p class="text-[10px] text-slate-500">Avg Rating ★ 4.3</p>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+            <p class="font-bold text-civic-navy">North Zone</p>
+            <p class="text-amber-600 font-extrabold text-base mt-0.5">91.4%</p>
+            <p class="text-[10px] text-slate-500">Avg Rating ★ 4.2</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Searchable & Filterable Public Funds Ledger Table -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h3 class="font-display text-lg font-bold text-civic-navy">Public Funds Ledger & Contractor Audit Table</h3>
+            <p class="text-xs text-slate-500">Transparent ward-level work orders, allocated budgets, contractor accountability, and third-party audit status.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <input type="text" id="ledger-search" oninput="renderFundsLedger()" placeholder="Search project or contractor..." class="text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-civic-teal" />
+            <select id="ledger-zone" onchange="renderFundsLedger()" class="text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-medium text-slate-700">
+              <option value="ALL">All Zones</option>
+              <option value="West Zone">West Zone</option>
+              <option value="Central Zone">Central Zone</option>
+              <option value="East Zone">East Zone</option>
+              <option value="North-West Zone">North-West Zone</option>
+              <option value="South-West Zone">South-West Zone</option>
+              <option value="South Zone">South Zone</option>
+              <option value="North Zone">North Zone</option>
+            </select>
+            <button onclick="exportLedgerCSV()" class="bg-civic-navy hover:bg-civic-teal text-white text-xs font-bold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5">
+              <i class="fa-solid fa-file-csv"></i> Export CSV
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500 font-bold">
+                <th class="py-3.5 px-4">Project Name & Tender ID</th>
+                <th class="py-3.5 px-4">Zone & Ward</th>
+                <th class="py-3.5 px-4">Allocated Budget</th>
+                <th class="py-3.5 px-4">Funds Utilized</th>
+                <th class="py-3.5 px-4">Contractor / Agency</th>
+                <th class="py-3.5 px-4">Audit Status</th>
+              </tr>
+            </thead>
+            <tbody id="funds-ledger-body" class="divide-y divide-slate-100 text-xs sm:text-sm">
+              <!-- Populated via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Nagarpalika / AMC Administration, Zones & RTI Guide -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+          <div class="flex items-center gap-2.5 text-civic-navy">
+            <div class="w-9 h-9 rounded-xl bg-civic-navy text-white flex items-center justify-center">
+              <i class="fa-solid fa-landmark-dome"></i>
+            </div>
+            <h3 class="font-display font-bold text-base">AMC Nagarpalika Governance</h3>
+          </div>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            Established in July 1950 under the Bombay Provincial Municipal Corporation (BPMC) Act, Amdavad Municipal Corporation governs 480+ sq. km across <strong>7 Administrative Zones</strong> and <strong>48 Electoral Wards</strong>.
+          </p>
+          <ul class="text-xs space-y-2 pt-1 text-slate-700">
+            <li class="flex justify-between border-b border-slate-100 pb-1.5">
+              <span class="text-slate-500">Headquarters:</span>
+              <span class="font-semibold">Sardar Patel Bhavan, Danapith</span>
+            </li>
+            <li class="flex justify-between border-b border-slate-100 pb-1.5">
+              <span class="text-slate-500">Executive Wing:</span>
+              <span class="font-semibold">Municipal Commissioner (IAS)</span>
+            </li>
+            <li class="flex justify-between border-b border-slate-100 pb-1.5">
+              <span class="text-slate-500">Deliberative Wing:</span>
+              <span class="font-semibold">Hon. Mayor & Standing Committee</span>
+            </li>
+            <li class="flex justify-between">
+              <span class="text-slate-500">Transit Bodies:</span>
+              <span class="font-semibold">AMTS & Janmarg BRTS (AJL)</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+          <div class="flex items-center gap-2.5 text-civic-teal">
+            <div class="w-9 h-9 rounded-xl bg-civic-teal text-white flex items-center justify-center">
+              <i class="fa-solid fa-map-signs"></i>
+            </div>
+            <h3 class="font-display font-bold text-base text-civic-navy">7 AMC Zonal Offices</h3>
+          </div>
+          <div class="grid grid-cols-1 gap-2 text-xs">
+            <div class="p-2 bg-slate-50 rounded-xl flex justify-between items-center">
+              <span class="font-semibold text-slate-800">Central Zone</span>
+              <span class="text-slate-500">Khamasa / Danapith (6 Wards)</span>
+            </div>
+            <div class="p-2 bg-slate-50 rounded-xl flex justify-between items-center">
+              <span class="font-semibold text-slate-800">West Zone</span>
+              <span class="text-slate-500">Usmanpura / Navrangpura (7 Wards)</span>
+            </div>
+            <div class="p-2 bg-slate-50 rounded-xl flex justify-between items-center">
+              <span class="font-semibold text-slate-800">North-West Zone</span>
+              <span class="text-slate-500">Bodakdev / Ghatlodia (7 Wards)</span>
+            </div>
+            <div class="p-2 bg-slate-50 rounded-xl flex justify-between items-center">
+              <span class="font-semibold text-slate-800">South-West Zone</span>
+              <span class="text-slate-500">Vejalpur / Sarkhej (6 Wards)</span>
+            </div>
+            <div class="p-2 bg-slate-50 rounded-xl flex justify-between items-center">
+              <span class="font-semibold text-slate-800">East, North & South Zones</span>
+              <span class="text-slate-500">Viratnagar, Naroda, Maninagar (22 Wards)</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+          <div class="flex items-center gap-2.5 text-amber-600">
+            <div class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center">
+              <i class="fa-solid fa-scale-balanced"></i>
+            </div>
+            <h3 class="font-display font-bold text-base text-civic-navy">Helplines & RTI Transparency</h3>
+          </div>
+          <div class="space-y-2 text-xs">
+            <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between">
+              <span class="font-semibold text-amber-950">Comprehensive Complaint (CCRS)</span>
+              <span class="font-extrabold text-amber-700 text-sm">155303</span>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+              <span class="font-semibold text-slate-700">Fire & Emergency Rescue</span>
+              <span class="font-extrabold text-rose-600 text-sm">101 / 079-22148466</span>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+              <span class="font-semibold text-slate-700">WhatsApp Civic Bot (AMC)</span>
+              <span class="font-bold text-teal-700">+91 75678 55303</span>
+            </div>
+            <p class="text-slate-600 pt-1 leading-relaxed">
+              <strong>File an RTI (Right to Information):</strong> Citizens can submit an online RTI or visit any Zonal Civic Center with a ₹10 court fee stamp to inspect tender bills and contractor work measurement books within 30 days.
+            </p>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 4: REPORT / CITIZEN FEEDBACK HUB                     -->
+    <!-- ========================================================= -->
+    <section id="view-report" class="hidden animate-fade-in space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Left 5 Cols: Submit New Civic Report Form -->
+        <div class="lg:col-span-5 bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-civic-teal bg-teal-50 px-2.5 py-1 rounded-full">
+              Citizen Accountability Portal
+            </span>
+            <h2 class="font-display text-xl font-bold text-civic-navy mt-2">Submit Asset Feedback or Report Issue</h2>
+            <p class="text-xs text-slate-500 mt-1">Your report is saved locally, published on the live feed, and updates the asset's hygiene rating.</p>
+          </div>
+
+          <form id="global-report-form" onsubmit="handleGlobalReportSubmit(event)" class="space-y-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Select Public Asset / Location *</label>
+              <select id="rep-asset-select" required class="w-full text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-civic-teal">
+                <!-- Populated via JS -->
+              </select>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Citizen Name *</label>
+                <input type="text" id="rep-name" required placeholder="e.g. Rohan Patel" class="w-full text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-civic-teal" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Issue / Feedback Type *</label>
+                <select id="rep-type" class="w-full text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-civic-teal">
+                  <option value="Cleanliness & Hygiene">Cleanliness & Hygiene</option>
+                  <option value="Maintenance Needed">Maintenance / Repair Needed</option>
+                  <option value="Water / Electricity Issue">Water / Lighting Issue</option>
+                  <option value="Positive Appreciation">Positive Appreciation</option>
+                  <option value="Fund / Work Quality Audit">Fund / Work Quality Audit</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Cleanliness & Maintenance Rating *</label>
+              <div class="flex items-center gap-2" id="global-star-picker">
+                <button type="button" onclick="setGlobalRating(1)" class="g-star text-xl text-amber-400"><i class="fa-solid fa-star"></i></button>
+                <button type="button" onclick="setGlobalRating(2)" class="g-star text-xl text-amber-400"><i class="fa-solid fa-star"></i></button>
+                <button type="button" onclick="setGlobalRating(3)" class="g-star text-xl text-amber-400"><i class="fa-solid fa-star"></i></button>
+                <button type="button" onclick="setGlobalRating(4)" class="g-star text-xl text-amber-400"><i class="fa-solid fa-star"></i></button>
+                <button type="button" onclick="setGlobalRating(5)" class="g-star text-xl text-slate-300"><i class="fa-solid fa-star"></i></button>
+                <span id="global-rating-label" class="text-xs font-semibold text-slate-600 ml-2">4 / 5 Stars</span>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Observation / Comment Details *</label>
+              <textarea id="rep-comment" rows="3" required placeholder="Describe washroom hygiene, bus shelter display status, road quality, or contractor work..." class="w-full text-sm bg-slate-50 border border-slate-300 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-civic-teal"></textarea>
+            </div>
+
+            <button type="submit" class="w-full bg-civic-teal hover:bg-teal-800 text-white font-bold text-sm py-3 rounded-xl shadow transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-paper-plane"></i> Publish Civic Report & Update Map
+            </button>
+          </form>
+        </div>
+
+        <!-- Right 7 Cols: Live Public Citizen Feed Across Ahmedabad -->
+        <div class="lg:col-span-7 bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col">
+          <div class="flex items-center justify-between pb-4 border-b border-slate-100">
+            <div>
+              <h3 class="font-display text-lg font-bold text-civic-navy">Live Citizen Feed & Public Audit Log</h3>
+              <p class="text-xs text-slate-500">Recent verified reviews & issue reports across Ahmedabad's public assets</p>
+            </div>
+            <span class="text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 rounded-full">
+              <i class="fa-solid fa-shield-check mr-1"></i> Open Public Wall
+            </span>
+          </div>
+
+          <div id="global-comments-feed" class="divide-y divide-slate-100 mt-2 space-y-3 overflow-y-auto" style="max-height: 520px;">
+            <!-- Populated via JS -->
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-civic-navy text-slate-300 border-t border-slate-800 mt-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-civic-teal flex items-center justify-center text-white font-bold">
+          <i class="fa-solid fa-archway text-amber-300"></i>
+        </div>
+        <div>
+          <p class="font-display font-bold text-white text-sm">CityFix — Ahmedabad Civic Portal</p>
+          <p class="text-slate-400">Open Civic Data & Public Asset Transparency Initiative</p>
+        </div>
+      </div>
+      <div class="text-center sm:text-right text-slate-400">
+        <p>Data modelled on Amdavad Municipal Corporation (AMC) FY 2026–27 Public Infrastructure Disclosures.</p>
+        <p class="mt-0.5">Emergency CCRS Toll-Free: <strong class="text-amber-400">155303</strong></p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ========================================================= -->
+  <!-- JAVASCRIPT DATA, MAP ENGINE, CHARTS & STATE MANAGEMENT    -->
+  <!-- ========================================================= -->
+  <script>
+    const STORAGE_KEY = "cityfix_ahmedabad_assets_v2";
+
+    // 1. COMPREHENSIVE AHMEDABAD PUBLIC ASSETS DATASET
+    const defaultCivicAssets = [
+      {
+        id: "AMC-BRTS-01",
+        name: "Nehrunagar Janmarg BRTS Interchange Hub",
+        category: "Public Bus Stand",
+        zone: "West Zone",
+        ward: "Ward 14 - Navrangpura / Ambawadi",
+        lat: 23.0218,
+        lng: 72.5418,
+        status: "Operational",
+        rating: 4.5,
+        allocatedBudget: "₹14.80 Cr",
+        spentBudget: "₹14.25 Cr",
+        utilizationPct: 96,
+        contractor: "AJL Infrastructure & Ranjit Buildcon",
+        completionDate: "12 Jan 2025",
+        agency: "Ahmedabad Janmarg Ltd (AJL / AMC)",
+        feeInfo: "₹5 – ₹25 Smart Card / QR Ticket",
+        amenities: ["Automatic Sliding Doors", "Live LED Bus Arrival", "Wheelchair Ramp", "CCTV Surveillance", "Drinking Water Kiosk", "Smart Ticket Vending"],
+        comments: [
+          { user: "Harshil Desai", role: "Daily Commuter", rating: 5, type: "Positive Appreciation", text: "Electronic display boards and sliding doors are working smoothly. Very clean platform even during peak office hours.", time: "2 hours ago", upvotes: 18 },
+          { user: "Meera Shah", role: "Citizen Auditor", rating: 4, type: "Maintenance Needed", text: "North-side drinking water tap pressure is slightly low, rest of the station is spotless.", time: "1 day ago", upvotes: 7 }
+        ]
+      },
+      {
+        id: "AMC-WR-02",
+        name: "Sabarmati Riverfront Smart E-Toilet & Plaza (Vallabh Sadan)",
+        category: "Public Washroom",
+        zone: "Central Zone",
+        ward: "Ward 08 - Jamalpur / Ashram Road",
+        lat: 23.0289,
+        lng: 72.5732,
+        status: "Operational",
+        rating: 4.7,
+        allocatedBudget: "₹2.45 Cr",
+        spentBudget: "₹2.45 Cr",
+        utilizationPct: 100,
+        contractor: "SRFDCL & Sulabh Smart Sanitation",
+        completionDate: "04 Nov 2025",
+        agency: "Sabarmati Riverfront Dev. Corp (SRFDCL)",
+        feeInfo: "Free Entry (Sensor Automated)",
+        amenities: ["24x7 Attendant", "Divyangjan Accessible Cabin", "Baby Feeding & Diaper Station", "Automated Flush & UV Sanitization", "Solar Powered Lighting"],
+        comments: [
+          { user: "Nidhi Trivedi", role: "Morning Walker", rating: 5, type: "Cleanliness & Hygiene", text: "One of the cleanest public washrooms in Gujarat. Attendant is always present and soap dispensers are refilled.", time: "5 hours ago", upvotes: 24 }
+        ]
+      },
+      {
+        id: "AMC-HSP-03",
+        name: "Smt. NHL & VS Hospital Modernization Block",
+        category: "Hospitals & UHC",
+        zone: "Central Zone",
+        ward: "Ward 15 - Paldi / Ellisbridge",
+        lat: 23.0195,
+        lng: 72.5705,
+        status: "Under Maintenance",
+        rating: 4.2,
+        allocatedBudget: "₹212.85 Cr",
+        spentBudget: "₹118.40 Cr",
+        utilizationPct: 56,
+        contractor: "PSP Projects Ltd (AMC Medical Trust)",
+        completionDate: "Target: Dec 2026",
+        agency: "AMC MET (Medical Education Trust)",
+        feeInfo: "Free / Subsidized Maa Amrutam & PM-JAY",
+        amenities: ["24x7 Trauma & Emergency", "Modular Operation Theatres", "Digital OPD Registration", "Generic Jan Aushadhi Kendra", "Oxygen Generation Plant"],
+        comments: [
+          { user: "Dr. Ketan Parikh", role: "Healthcare Volunteer", rating: 4, type: "Fund / Work Quality Audit", text: "New diagnostics wing construction is progressing rapidly under the ₹212.85 Cr 2026-27 budget allocation.", time: "1 day ago", upvotes: 15 }
+        ]
+      },
+      {
+        id: "AMC-WR-04",
+        name: "Kankaria Lakefront Gate-1 Hygienic Pay & Use Complex",
+        category: "Public Washroom",
+        zone: "South Zone",
+        ward: "Ward 38 - Maninagar / Kankaria",
+        lat: 23.0063,
+        lng: 72.6012,
+        status: "Operational",
+        rating: 4.3,
+        allocatedBudget: "₹1.85 Cr",
+        spentBudget: "₹1.80 Cr",
+        utilizationPct: 97,
+        contractor: "Amdavad Swachhata Mission Consortium",
+        completionDate: "18 Aug 2025",
+        agency: "AMC Solid Waste Management Dept.",
+        feeInfo: "Free Urinals | ₹5 Bathing / Locker",
+        amenities: ["Separate Ladies & Gents Wings", "Exhaust Ventilation", "24x7 Water Tank", "CCTV at Entry", "QR Feedback Scanner"],
+        comments: [
+          { user: "Jignesh Parmar", role: "Tourist", rating: 4, type: "Cleanliness & Hygiene", text: "Well maintained despite heavy weekend crowd at Kankaria Lakefront.", time: "3 days ago", upvotes: 11 }
+        ]
+      },
+      {
+        id: "AMC-AMTS-05",
+        name: "Maninagar Railway & AMTS Central Bus Terminus",
+        category: "Public Bus Stand",
+        zone: "South Zone",
+        ward: "Ward 39 - Maninagar",
+        lat: 22.9968,
+        lng: 72.6038,
+        status: "Operational",
+        rating: 3.9,
+        allocatedBudget: "₹18.20 Cr",
+        spentBudget: "₹16.90 Cr",
+        utilizationPct: 93,
+        contractor: "Cube Construction Engineering Ltd",
+        completionDate: "22 Mar 2025",
+        agency: "Ahmedabad Municipal Transport Service (AMTS)",
+        feeInfo: "₹5 – ₹30 AMTS Route Pass",
+        amenities: ["14 Covered Bus Bays", "Electric Bus Charging Points", "Public Washroom Block", "Senior Citizen Seating", "CCTV & Police Chowki"],
+        comments: [
+          { user: "Pratik Modi", role: "Student", rating: 4, type: "Maintenance Needed", text: "New electric buses on Route 13 & 40 are great, though Bay 6 roof needs minor waterproofing before monsoon.", time: "4 days ago", upvotes: 9 }
+        ]
+      },
+      {
+        id: "AMC-FLY-06",
+        name: "Nehrunagar–Iscon Elevated Corridor Project",
+        category: "Flyovers & Infrastructure",
+        zone: "South-West Zone",
+        ward: "Ward 22 - Jodhpur / Satellite",
+        lat: 23.0265,
+        lng: 72.5076,
+        status: "Under Construction",
+        rating: 4.1,
+        allocatedBudget: "₹1,000.00 Cr",
+        spentBudget: "₹380.00 Cr",
+        utilizationPct: 38,
+        contractor: "L&T Heavy Civil Infrastructure JV",
+        completionDate: "Target: Mar 2028",
+        agency: "AMC Bridge Project Cell",
+        feeInfo: "Toll-Free Civic Corridor",
+        amenities: ["4-Lane Elevated Viaduct", "Noise Barriers", "LED Smart Streetlights", "Rainwater Harvesting Pits", "Service Road Resurfacing"],
+        comments: [
+          { user: "Siddharth Mehta", role: "Resident - Satellite", rating: 4, type: "Fund / Work Quality Audit", text: "Pillar barricading is neatly organized with traffic marshals deployed at Shivranjani & Iscon junctions.", time: "6 hours ago", upvotes: 21 }
+        ]
+      },
+      {
+        id: "AMC-LIB-07",
+        name: "Sheth Maneklal Jethabhai (M.J.) Public Library",
+        category: "Libraries & Community Halls",
+        zone: "West Zone",
+        ward: "Ward 15 - Ellisbridge",
+        lat: 23.0211,
+        lng: 72.5686,
+        status: "Operational",
+        rating: 4.8,
+        allocatedBudget: "₹12.50 Cr",
+        spentBudget: "₹12.10 Cr",
+        utilizationPct: 97,
+        contractor: "Heritage Conservation & AMC Civil Wing",
+        completionDate: "15 Aug 2025",
+        agency: "AMC Cultural & Heritage Dept.",
+        feeInfo: "Free Reading Room | ₹100 Annual Membership",
+        amenities: ["AC Competitive Exam Hall", "Free High-Speed Wi-Fi", "4.5 Lakh+ Books & E-Archives", "Clean Washrooms", "RO Drinking Water"],
+        comments: [
+          { user: "Ananya Joshi", role: "GPSC Aspirant", rating: 5, type: "Positive Appreciation", text: "Renovated AC reading hall and Wi-Fi speed are a blessing for students preparing for competitive exams.", time: "12 hours ago", upvotes: 32 }
+        ]
+      },
+      {
+        id: "AMC-HSP-08",
+        name: "Nikol Multi-Speciality Municipal Hospital",
+        category: "Hospitals & UHC",
+        zone: "East Zone",
+        ward: "Ward 28 - Nikol",
+        lat: 23.0458,
+        lng: 72.6652,
+        status: "Operational",
+        rating: 4.4,
+        allocatedBudget: "₹50.00 Cr",
+        spentBudget: "₹46.50 Cr",
+        utilizationPct: 93,
+        contractor: "Katira Construction Ltd",
+        completionDate: "10 Jan 2026",
+        agency: "AMC Health Department",
+        feeInfo: "₹5 Case Paper | Free Diagnostics",
+        amenities: ["200-Bed Capacity", "ICU & NICU Ward", "Dialysis Center", "24x7 Ambulance Bay", "Wheelchair Lifts"],
+        comments: [
+          { user: "Maheshbhai Patel", role: "Nikol Resident", rating: 5, type: "Positive Appreciation", text: "East Ahmedabad residents no longer have to travel all the way to Civil Hospital for specialist doctors.", time: "2 days ago", upvotes: 19 }
+        ]
+      },
+      {
+        id: "AMC-WR-09",
+        name: "Law Garden Food Street & Pink Ladies Washroom",
+        category: "Public Washroom",
+        zone: "West Zone",
+        ward: "Ward 14 - Navrangpura",
+        lat: 23.0262,
+        lng: 72.5602,
+        status: "Operational",
+        rating: 4.6,
+        allocatedBudget: "₹1.40 Cr",
+        spentBudget: "₹1.40 Cr",
+        utilizationPct: 100,
+        contractor: "AMC Smart City Dev. Ltd (ASCDL)",
+        completionDate: "02 Oct 2025",
+        agency: "AMC West Zone Estate Dept.",
+        feeInfo: "Free for Citizens",
+        amenities: ["Dedicated Pink She-Toilet", "Sanitary Pad Vending Machine", "Solar Roof", "24x7 Female Attendant", "Hand Dryer"],
+        comments: [
+          { user: "Kavita Nair", role: "Shopper", rating: 5, type: "Cleanliness & Hygiene", text: "Safe, well-lit, and super hygienic facility right next to Happy Street.", time: "1 day ago", upvotes: 16 }
+        ]
+      },
+      {
+        id: "AMC-PRK-10",
+        name: "Parimal Garden & Open-Air Yoga Center",
+        category: "Parks & Gardens",
+        zone: "West Zone",
+        ward: "Ward 15 - Ambawadi",
+        lat: 23.0182,
+        lng: 72.5564,
+        status: "Operational",
+        rating: 4.7,
+        allocatedBudget: "₹6.20 Cr",
+        spentBudget: "₹5.95 Cr",
+        utilizationPct: 96,
+        contractor: "AMC Parks & Gardens Dept.",
+        completionDate: "21 Jun 2025",
+        agency: "AMC Recreation & Parks Dept.",
+        feeInfo: "Free Entry (5:30 AM – 10:00 PM)",
+        amenities: ["Covered Yoga Pavilion", "Rubberized Jogging Track", "Kids Play Zone", "Public Washroom", "Security Guards"],
+        comments: [
+          { user: "Sureshbhai Shah", role: "Senior Citizen", rating: 5, type: "Positive Appreciation", text: "The new yoga dome built under AMC's 100 Garden Yoga Centers initiative is wonderful.", time: "3 days ago", upvotes: 22 }
+        ]
+      },
+      {
+        id: "AMC-FLY-11",
+        name: "Chandlodia Railway Overbridge & Approach Road",
+        category: "Flyovers & Infrastructure",
+        zone: "North-West Zone",
+        ward: "Ward 05 - Chandlodia",
+        lat: 23.0772,
+        lng: 72.5488,
+        status: "Operational",
+        rating: 4.3,
+        allocatedBudget: "₹112.00 Cr",
+        spentBudget: "₹109.50 Cr",
+        utilizationPct: 98,
+        contractor: "Ranjit Buildcon Ltd",
+        completionDate: "19 Nov 2025",
+        agency: "AMC Bridge Cell & Western Railway",
+        feeInfo: "Toll-Free Public Bridge",
+        amenities: ["4-Lane ROB", "LED High-Mast Lighting", "Pedestrian Footpath", "Storm Water Drain Lines"],
+        comments: [
+          { user: "Chirag Gajjar", role: "Commuter", rating: 4, type: "Positive Appreciation", text: "Saved 25 minutes of daily railway crossing traffic jam!", time: "5 days ago", upvotes: 14 }
+        ]
+      },
+      {
+        id: "AMC-BRTS-12",
+        name: "RTO Circle Integrated AMTS + BRTS Transit Hub",
+        category: "Public Bus Stand",
+        zone: "North Zone",
+        ward: "Ward 07 - Subhash Bridge / Ranip",
+        lat: 23.0598,
+        lng: 72.5812,
+        status: "Operational",
+        rating: 4.2,
+        allocatedBudget: "₹24.60 Cr",
+        spentBudget: "₹23.80 Cr",
+        utilizationPct: 97,
+        contractor: "Dineshchandra R. Agrawal Infracon",
+        completionDate: "14 Apr 2025",
+        agency: "AJL & AMTS",
+        feeInfo: "Integrated Janmitra Card",
+        amenities: ["Multi-Modal Bus Interchange", "Public Washroom", "CCTV Control Room", "Digital Route Map", "Covered Foot Overbridge"],
+        comments: [
+          { user: "Vikas Chauhan", role: "Office Goer", rating: 4, type: "Cleanliness & Hygiene", text: "Easy transfer between Airport feeder bus and BRTS corridor.", time: "4 days ago", upvotes: 8 }
+        ]
+      },
+      {
+        id: "AMC-PRK-13",
+        name: "Prahladnagar Urban Forest & Oxygen Park",
+        category: "Parks & Gardens",
+        zone: "South-West Zone",
+        ward: "Ward 23 - Vejalpur / Prahladnagar",
+        lat: 23.0124,
+        lng: 72.5112,
+        status: "Operational",
+        rating: 4.8,
+        allocatedBudget: "₹8.90 Cr",
+        spentBudget: "₹8.65 Cr",
+        utilizationPct: 97,
+        contractor: "AMC Miyawaki Green Belt Wing",
+        completionDate: "05 Jun 2025",
+        agency: "AMC Parks & Gardens Dept.",
+        feeInfo: "Free Entry",
+        amenities: ["18,000+ Native Trees", "Lotus Pond", "Open Gym", "Clean Washrooms", "LED Bollard Lights"],
+        comments: [
+          { user: "Pooja Malhotra", role: "Architect", rating: 5, type: "Positive Appreciation", text: "Temperature inside this Miyawaki urban forest feels 3 degrees cooler than the main road!", time: "2 days ago", upvotes: 27 }
+        ]
+      },
+      {
+        id: "AMC-LIB-14",
+        name: "Tagore Memorial Hall & Sanskar Kendra Cultural Complex",
+        category: "Libraries & Community Halls",
+        zone: "West Zone",
+        ward: "Ward 15 - Paldi",
+        lat: 23.0138,
+        lng: 72.5688,
+        status: "Operational",
+        rating: 4.6,
+        allocatedBudget: "₹16.40 Cr",
+        spentBudget: "₹15.80 Cr",
+        utilizationPct: 96,
+        contractor: "AMC Heritage & Cultural Projects",
+        completionDate: "28 Sep 2025",
+        agency: "AMC Cultural Dept.",
+        feeInfo: "Nominal Event Booking / Free Museum",
+        amenities: ["700-Seat Acoustic Auditorium", "City Museum Gallery", "Accessible Ramps", "Basement Parking", "Public Washrooms"],
+        comments: [
+          { user: "Rameshchandra Dave", role: "Theatre Artist", rating: 5, type: "Positive Appreciation", text: "Acoustic restoration and green-room washrooms are top-notch.", time: "1 week ago", upvotes: 13 }
+        ]
+      }
+    ];
+
+    // Load from localStorage or clone defaults
+    function loadCivicAssets() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {
+        console.warn("Storage fallback:", e);
+      }
+      return JSON.parse(JSON.stringify(defaultCivicAssets));
+    }
+
+    function saveCivicAssets() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(civicAssets));
+      } catch (e) {
+        console.warn("Unable to save to localStorage:", e);
+      }
+      updateLiveTopStats();
+    }
+
+    function resetDemoStorage() {
+      localStorage.removeItem(STORAGE_KEY);
+      civicAssets = JSON.parse(JSON.stringify(defaultCivicAssets));
+      selectedAssetId = civicAssets[0].id;
+      applyMapFilters();
+      renderAssetInspector(selectedAssetId);
+      renderDirectory();
+      renderFundsLedger();
+      populateReportAssetDropdown();
+      renderGlobalCommentsFeed();
+      updateLiveTopStats();
+      showToast("Demo Data Restored", "All default Ahmedabad civic assets and audit logs have been reset.");
+    }
+
+    // Application State
+    let civicAssets = loadCivicAssets();
+    let selectedAssetId = civicAssets[0].id;
+    let currentMapCategory = "ALL";
+    let mapInstance = null;
+    let tileLayerInstance = null;
+    let isDarkMap = false;
+    let markersLayer = null;
+    let budgetChartInstance = null;
+    let inspectorStarRating = 5;
+    let globalStarRating = 4;
+    let dropPinMode = false;
+    let pendingPinLatLng = { lat: 23.0258, lng: 72.5714 };
+
+    function updateLiveTopStats() {
+      const totalAssetsEl = document.getElementById("stat-assets-count");
+      const resolvedEl = document.getElementById("stat-resolved-count");
+      if (totalAssetsEl) {
+        totalAssetsEl.textContent = `${civicAssets.length} Active Hubs`;
+      }
+      const totalReviews = civicAssets.reduce((acc, a) => acc + a.comments.length, 0);
+      if (resolvedEl) {
+        resolvedEl.textContent = `${14892 + totalReviews} (94.3%)`;
+      }
+    }
+
+    // Hero Banner Collapse/Expand Toggle
+    function toggleHeroBanner() {
+      const hero = document.getElementById("ahmedabad-hero");
+      const bar = document.getElementById("hero-collapsed-bar");
+      hero.classList.toggle("hidden");
+      bar.classList.toggle("hidden");
+      if (mapInstance) {
+        setTimeout(() => mapInstance.invalidateSize(), 120);
+      }
+    }
+
+    // Hero Quick Search Autocomplete
+    function handleHeroSearch(query) {
+      const box = document.getElementById("hero-search-results");
+      const q = query.trim().toLowerCase();
+      if (!q) {
+        box.classList.add("hidden");
+        return;
+      }
+
+      const matches = civicAssets.filter(a =>
+        a.name.toLowerCase().includes(q) ||
+        a.zone.toLowerCase().includes(q) ||
+        a.ward.toLowerCase().includes(q) ||
+        a.category.toLowerCase().includes(q) ||
+        a.contractor.toLowerCase().includes(q)
+      ).slice(0, 6);
+
+      if (matches.length === 0) {
+        box.innerHTML = `<div class="p-3.5 text-xs text-slate-500">No matching Ahmedabad public asset found for "${query}".</div>`;
+      } else {
+        box.innerHTML = matches.map(m => {
+          const meta = getCategoryMeta(m.category);
+          return `
+            <div onclick="selectFromHeroSearch('${m.id}')" class="p-3 hover:bg-slate-50 cursor-pointer border-b border-slate-100 last:border-none flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-lg ${meta.bgClass} text-white text-xs flex items-center justify-center shrink-0">
+                  <i class="fa-solid ${meta.icon}"></i>
+                </span>
+                <div>
+                  <p class="text-xs font-bold text-civic-navy">${m.name}</p>
+                  <p class="text-[11px] text-slate-500">${m.zone} • ${m.allocatedBudget}</p>
+                </div>
+              </div>
+              <span class="text-[11px] font-bold text-civic-teal">Inspect <i class="fa-solid fa-arrow-right ml-0.5"></i></span>
+            </div>
+          `;
+        }).join("");
+      }
+      box.classList.remove("hidden");
+    }
+
+    function selectFromHeroSearch(assetId) {
+      document.getElementById("hero-search-results").classList.add("hidden");
+      document.getElementById("hero-quick-search").value = "";
+      jumpToMapAsset(assetId);
+    }
+
+    // Close hero dropdown when clicking outside
+    document.addEventListener("click", (e) => {
+      const box = document.getElementById("hero-search-results");
+      const input = document.getElementById("hero-quick-search");
+      if (box && input && !box.contains(e.target) && e.target !== input) {
+        box.classList.add("hidden");
+      }
+    });
+
+    // Helper: Category Styling & Icons
+    function getCategoryMeta(cat) {
+      switch (cat) {
+        case "Public Bus Stand":
+          return { color: "#2563EB", bgClass: "bg-blue-600", badgeClass: "bg-blue-50 text-blue-700 border-blue-200", icon: "fa-bus" };
+        case "Public Washroom":
+          return { color: "#0D9488", bgClass: "bg-teal-600", badgeClass: "bg-teal-50 text-teal-700 border-teal-200", icon: "fa-restroom" };
+        case "Parks & Gardens":
+          return { color: "#059669", bgClass: "bg-emerald-600", badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200", icon: "fa-tree" };
+        case "Hospitals & UHC":
+          return { color: "#E11D48", bgClass: "bg-rose-600", badgeClass: "bg-rose-50 text-rose-700 border-rose-200", icon: "fa-hospital" };
+        case "Flyovers & Infrastructure":
+          return { color: "#D97706", bgClass: "bg-amber-600", badgeClass: "bg-amber-50 text-amber-800 border-amber-200", icon: "fa-bridge" };
+        case "Libraries & Community Halls":
+          return { color: "#7C3AED", bgClass: "bg-purple-600", badgeClass: "bg-purple-50 text-purple-700 border-purple-200", icon: "fa-book-open" };
+        case "Citizen Issue Alert":
+          return { color: "#DC2626", bgClass: "bg-red-600", badgeClass: "bg-red-50 text-red-700 border-red-200", icon: "fa-triangle-exclamation" };
+        default:
+          return { color: "#0B1F3A", bgClass: "bg-slate-700", badgeClass: "bg-slate-100 text-slate-700 border-slate-200", icon: "fa-location-dot" };
+      }
+    }
+
+    // Helper: Status Badge
+    function getStatusBadge(status) {
+      if (status === "Operational") {
+        return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Operational</span>`;
+      } else if (status === "Under Maintenance" || status === "Open Citizen Alert") {
+        return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200"><span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping"></span> ${status}</span>`;
+      } else {
+        return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200"><span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span> Under Construction</span>`;
+      }
+    }
+
+    // Helper: Toast Notification
+    function showToast(title, message) {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      toast.className = "pointer-events-auto bg-civic-navy text-white px-4 py-3 rounded-xl shadow-2xl border border-teal-400/40 flex items-start gap-3 max-w-sm animate-fade-in";
+      toast.innerHTML = `
+        <div class="w-7 h-7 rounded-lg bg-teal-500/20 text-teal-300 flex items-center justify-center shrink-0 mt-0.5">
+          <i class="fa-solid fa-circle-check"></i>
+        </div>
+        <div>
+          <p class="text-xs font-bold text-amber-300">${title}</p>
+          <p class="text-xs text-slate-200 mt-0.5">${message}</p>
+        </div>
+      `;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        toast.style.transition = "opacity 0.3s ease";
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    // Navigation Tab Switcher
+    function switchTab(tabName) {
+      const views = ["map", "directory", "funds", "report"];
+      views.forEach(v => {
+        document.getElementById(`view-${v}`).classList.add("hidden");
+        const navBtn = document.getElementById(`nav-${v}`);
+        if (navBtn) {
+          navBtn.classList.remove("bg-civic-teal", "text-white", "shadow");
+          navBtn.classList.add("text-slate-200", "hover:bg-white/10");
+        }
+      });
+
+      document.getElementById(`view-${tabName}`).classList.remove("hidden");
+      const activeBtn = document.getElementById(`nav-${tabName}`);
+      if (activeBtn) {
+        activeBtn.classList.add("bg-civic-teal", "text-white", "shadow");
+        activeBtn.classList.remove("text-slate-200", "hover:bg-white/10");
+      }
+
+      if (tabName === "map" && mapInstance) {
+        setTimeout(() => mapInstance.invalidateSize(), 120);
+      }
+      if (tabName === "directory") {
+        renderDirectory();
+      }
+      if (tabName === "funds") {
+        renderFundsLedger();
+        initBudgetChart();
+      }
+      if (tabName === "report") {
+        populateReportAssetDropdown();
+        renderGlobalCommentsFeed();
+      }
+    }
+
+    // Initialize Leaflet Map centered on Ahmedabad
+    function initAhmedabadMap() {
+      mapInstance = L.map("ahmedabad-map", {
+        center: [23.0258, 72.5714],
+        zoom: 12,
+        zoomControl: true
+      });
+
+      tileLayerInstance = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+        attribution: '&copy; OpenStreetMap &copy; CARTO | AMC Civic GIS',
+        subdomains: "abcd",
+        maxZoom: 19
+      }).addTo(mapInstance);
+
+      markersLayer = L.layerGroup().addTo(mapInstance);
+
+      // Map click handler for Drop Issue Pin mode
+      mapInstance.on("click", (e) => {
+        if (!dropPinMode) return;
+        pendingPinLatLng = { lat: Number(e.latlng.lat.toFixed(5)), lng: Number(e.latlng.lng.toFixed(5)) };
+        document.getElementById("pin-coords-label").textContent = `Lat: ${pendingPinLatLng.lat}, Lng: ${pendingPinLatLng.lng}`;
+        document.getElementById("drop-pin-modal").classList.remove("hidden");
+      });
+
+      applyMapFilters();
+    }
+
+    function toggleMapTiles() {
+      if (!mapInstance || !tileLayerInstance) return;
+      isDarkMap = !isDarkMap;
+      mapInstance.removeLayer(tileLayerInstance);
+      const url = isDarkMap
+        ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+        : "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
+      tileLayerInstance = L.tileLayer(url, {
+        attribution: '&copy; OpenStreetMap &copy; CARTO | AMC Civic GIS',
+        subdomains: "abcd",
+        maxZoom: 19
+      }).addTo(mapInstance);
+
+      const btn = document.getElementById("map-theme-btn");
+      btn.innerHTML = isDarkMap
+        ? `<i class="fa-solid fa-sun text-amber-500 mr-1"></i> Light Map`
+        : `<i class="fa-solid fa-layer-group mr-1"></i> Dark Map`;
+    }
+
+    // Drop Pin Mode Controls
+    function activateDropPinMode() {
+      switchTab("map");
+      dropPinMode = true;
+      document.getElementById("drop-pin-banner").classList.remove("hidden");
+      document.getElementById("ahmedabad-map").style.cursor = "crosshair";
+      document.getElementById("view-map").scrollIntoView({ behavior: "smooth", block: "start" });
+      showToast("Pin-Drop Mode Ready", "Click anywhere on the Ahmedabad map to drop a live issue pin.");
+    }
+
+    function cancelDropPinMode() {
+      dropPinMode = false;
+      document.getElementById("drop-pin-banner").classList.add("hidden");
+      document.getElementById("ahmedabad-map").style.cursor = "";
+    }
+
+    function closeDropPinModal() {
+      document.getElementById("drop-pin-modal").classList.add("hidden");
+    }
+
+    function submitNewMapPin(event) {
+      event.preventDefault();
+      const title = document.getElementById("pin-title").value.trim();
+      const category = document.getElementById("pin-category").value;
+      const zone = document.getElementById("pin-zone").value;
+      const reporter = document.getElementById("pin-reporter").value.trim();
+      const desc = document.getElementById("pin-desc").value.trim();
+
+      if (!title || !reporter || !desc) return;
+
+      const newId = `AMC-PIN-${Math.floor(100 + Math.random() * 900)}`;
+      const newAsset = {
+        id: newId,
+        name: title,
+        category: category,
+        zone: zone,
+        ward: `${zone} — Geo-Pinned Ward`,
+        lat: pendingPinLatLng.lat,
+        lng: pendingPinLatLng.lng,
+        status: category === "Citizen Issue Alert" ? "Open Citizen Alert" : "Operational",
+        rating: 3.0,
+        allocatedBudget: "₹0.15 Cr (Est.)",
+        spentBudget: "₹0.00 Cr",
+        utilizationPct: 0,
+        contractor: "Pending AMC Zonal Ward Allocation",
+        completionDate: "SLA: 72 Hours",
+        agency: `AMC ${zone} Engineering Cell`,
+        feeInfo: "Public Civic Infrastructure",
+        amenities: ["Geo-Tagged Citizen Pin", "CCRS Escalation Queued", "GPS Verified"],
+        comments: [
+          {
+            user: reporter,
+            role: "Citizen Pin Reporter",
+            rating: 3,
+            type: "Maintenance Needed",
+            text: desc,
+            time: "Just now",
+            upvotes: 1
+          }
+        ]
+      };
+
+      civicAssets.unshift(newAsset);
+      saveCivicAssets();
+      closeDropPinModal();
+      cancelDropPinMode();
+
+      document.getElementById("pin-title").value = "";
+      document.getElementById("pin-desc").value = "";
+
+      setMapCategory("ALL");
+      selectAssetOnMap(newId, true);
+      showToast("Live Pin Dropped!", `${title} added to Ahmedabad map (${newId}).`);
+    }
+
+    // Nearest Washroom & Bus Stand Locator
+    function locateNearestFacilities() {
+      switchTab("map");
+      const refLat = 23.0258;
+      const refLng = 72.5714;
+      const dist = (a) => Math.hypot(a.lat - refLat, a.lng - refLng);
+
+      const washrooms = civicAssets.filter(a => a.category === "Public Washroom").sort((a, b) => dist(a) - dist(b));
+      const buses = civicAssets.filter(a => a.category === "Public Bus Stand").sort((a, b) => dist(a) - dist(b));
+
+      if (washrooms.length > 0) {
+        selectAssetOnMap(washrooms[0].id, true);
+        const busName = buses[0] ? buses[0].name : "Nehrunagar BRTS";
+        showToast("Nearest Civic Facilities Found", `Washroom: ${washrooms[0].name} • Transit: ${busName}`);
+      }
+    }
+
+    function resetMapView() {
+      if (mapInstance) {
+        mapInstance.setView([23.0258, 72.5714], 12);
+      }
+    }
+
+    function setMapCategory(cat) {
+      currentMapCategory = cat;
+      document.querySelectorAll(".cat-pill").forEach(btn => {
+        if (btn.dataset.cat === cat) {
+          btn.classList.remove("bg-slate-100", "text-slate-700", "hover:bg-slate-200");
+          btn.classList.add("bg-civic-navy", "text-white", "shadow-sm");
+        } else {
+          btn.classList.add("bg-slate-100", "text-slate-700", "hover:bg-slate-200");
+          btn.classList.remove("bg-civic-navy", "text-white", "shadow-sm");
+        }
+      });
+      applyMapFilters();
+    }
+
+    function applyMapFilters() {
+      if (!markersLayer) return;
+      markersLayer.clearLayers();
+
+      const zoneFilter = document.getElementById("map-zone-filter").value;
+      const filtered = civicAssets.filter(asset => {
+        const matchCat = currentMapCategory === "ALL" || asset.category === currentMapCategory;
+        const matchZone = zoneFilter === "ALL" || asset.zone === zoneFilter;
+        return matchCat && matchZone;
+      });
+
+      document.getElementById("visible-marker-count").textContent = `Showing ${filtered.length} Asset${filtered.length === 1 ? "" : "s"}`;
+
+      filtered.forEach(asset => {
+        const meta = getCategoryMeta(asset.category);
+        const alertClass = asset.category === "Citizen Issue Alert" ? "pulse-alert-marker" : "";
+        const iconHtml = `
+          <div class="custom-marker ${alertClass}" style="background-color: ${meta.color}; width: 34px; height: 34px;">
+            <i class="fa-solid ${meta.icon} text-xs"></i>
+          </div>
+        `;
+        const customIcon = L.divIcon({
+          html: iconHtml,
+          className: "",
+          iconSize: [34, 34],
+          iconAnchor: [17, 17]
+        });
+
+        const marker = L.marker([asset.lat, asset.lng], { icon: customIcon });
+        marker.bindTooltip(`<strong>${asset.name}</strong><br><span style="font-size:11px">${asset.category} • ${asset.allocatedBudget}</span>`, {
+          direction: "top",
+          offset: [0, -14]
+        });
+
+        marker.on("click", () => {
+          selectAssetOnMap(asset.id, false);
+        });
+
+        marker.addTo(markersLayer);
+      });
+
+      if (filtered.length > 0 && !filtered.some(a => a.id === selectedAssetId)) {
+        renderAssetInspector(filtered[0].id);
+      }
+    }
+
+    function selectAssetOnMap(assetId, flyToAsset = true) {
+      selectedAssetId = assetId;
+      const asset = civicAssets.find(a => a.id === assetId);
+      if (!asset) return;
+
+      renderAssetInspector(assetId);
+      if (flyToAsset && mapInstance) {
+        mapInstance.setView([asset.lat, asset.lng], 14, { animate: true });
+      }
+    }
+
+    function upvoteComment(assetId, commentIdx) {
+      const asset = civicAssets.find(a => a.id === assetId);
+      if (!asset || !asset.comments[commentIdx]) return;
+      asset.comments[commentIdx].upvotes = (asset.comments[commentIdx].upvotes || 0) + 1;
+      saveCivicAssets();
+      renderAssetInspector(assetId);
+      renderGlobalCommentsFeed();
+      showToast("Audit Verified", "Your confirmation upvote has been recorded.");
+    }
+
+    // Render Right-Side Asset Inspector & Live Comment Thread
+    function renderAssetInspector(assetId) {
+      const asset = civicAssets.find(a => a.id === assetId);
+      if (!asset) return;
+
+      const meta = getCategoryMeta(asset.category);
+      const panel = document.getElementById("asset-inspector-panel");
+
+      const amenitiesHtml = asset.amenities.map(item => `
+        <span class="inline-flex items-center gap-1 text-[11px] bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg font-medium">
+          <i class="fa-solid fa-check text-civic-teal"></i> ${item}
+        </span>
+      `).join("");
+
+      const commentsHtml = asset.comments.length === 0
+        ? `<p class="text-xs text-slate-400 italic py-2">No citizen comments yet. Be the first to review this public asset!</p>`
+        : asset.comments.map((c, idx) => `
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/70 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-6 h-6 rounded-full bg-civic-navy text-white text-[10px] font-bold flex items-center justify-center">
+                  ${c.user.charAt(0).toUpperCase()}
+                </span>
+                <div>
+                  <p class="text-xs font-bold text-slate-800">${c.user} <span class="font-normal text-slate-500">(${c.role || "Citizen"})</span></p>
+                </div>
+              </div>
+              <span class="text-[10px] text-slate-400">${c.time}</span>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-0.5">
+              <div class="flex items-center gap-2">
+                <span class="text-amber-400 text-[11px]">${"★".repeat(c.rating)}${"☆".repeat(5 - c.rating)}</span>
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">${c.type}</span>
+              </div>
+              <button onclick="upvoteComment('${asset.id}', ${idx})" class="text-[10px] font-bold text-civic-teal hover:bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200/80 transition">
+                <i class="fa-solid fa-thumbs-up mr-1"></i> Verify (${c.upvotes || 0})
+              </button>
+            </div>
+            <p class="text-xs text-slate-700 leading-relaxed pt-0.5">${c.text}</p>
+          </div>
+        `).join("");
+
+      panel.innerHTML = `
+        <!-- Top Sticky Header -->
+        <div class="p-4 bg-gradient-to-r from-slate-50 to-white border-b border-slate-200 shrink-0">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${meta.badgeClass}">
+              <i class="fa-solid ${meta.icon}"></i> ${asset.category}
+            </span>
+            <span class="text-[11px] font-mono font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">ID: ${asset.id}</span>
+          </div>
+          <h3 class="font-display text-base sm:text-lg font-extrabold text-civic-navy leading-snug">${asset.name}</h3>
+          <p class="text-xs text-slate-500 mt-0.5"><i class="fa-solid fa-location-dot text-civic-teal mr-1"></i> ${asset.zone} • ${asset.ward}</p>
+          <div class="flex flex-wrap items-center justify-between gap-2 mt-2.5 pt-2 border-t border-slate-100">
+            ${getStatusBadge(asset.status)}
+            <div class="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+              <span class="text-amber-500"><i class="fa-solid fa-star"></i> ${asset.rating.toFixed(1)}</span>
+              <span class="text-slate-400 font-normal">(${asset.comments.length} reviews)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Scrollable Details & Comment Section -->
+        <div class="p-4 overflow-y-auto space-y-4 flex-1">
+          
+          <!-- Public Funds & Contractor Audit Card -->
+          <div class="bg-[#F8FAFC] p-3.5 rounded-xl border border-slate-200 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-civic-navy">
+                <i class="fa-solid fa-indian-rupee-sign text-amber-600 mr-1"></i> Public Funds & Tender Audit
+              </span>
+              <span class="text-[11px] font-bold text-emerald-700">${asset.utilizationPct}% Utilized</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div class="bg-white p-2 rounded-lg border border-slate-200/80">
+                <p class="text-[10px] text-slate-500">Allocated Budget</p>
+                <p class="font-display font-bold text-civic-navy text-sm">${asset.allocatedBudget}</p>
+              </div>
+              <div class="bg-white p-2 rounded-lg border border-slate-200/80">
+                <p class="text-[10px] text-slate-500">Funds Disbursed</p>
+                <p class="font-display font-bold text-civic-teal text-sm">${asset.spentBudget}</p>
+              </div>
+            </div>
+
+            <div class="w-full bg-slate-200 rounded-full h-1.5">
+              <div class="bg-civic-teal h-1.5 rounded-full" style="width: ${asset.utilizationPct}%"></div>
+            </div>
+
+            <div class="text-xs space-y-1 pt-1 text-slate-700">
+              <p><span class="text-slate-500">Contractor:</span> <strong>${asset.contractor}</strong></p>
+              <p><span class="text-slate-500">Maintenance Agency:</span> ${asset.agency}</p>
+              <p><span class="text-slate-500">Completion / Timeline:</span> ${asset.completionDate}</p>
+              <p><span class="text-slate-500">User Fee / Access:</span> <span class="text-teal-700 font-semibold">${asset.feeInfo}</span></p>
+            </div>
+          </div>
+
+          <!-- Amenities Checklist -->
+          <div>
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">Verified Amenities & Facilities</h4>
+            <div class="flex flex-wrap gap-1.5">
+              ${amenitiesHtml}
+            </div>
+          </div>
+
+          <!-- Citizen Comments & Live Feedback Form -->
+          <div class="pt-2 border-t border-slate-200 space-y-3">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-civic-navy flex items-center justify-between">
+              <span><i class="fa-solid fa-comments text-civic-teal mr-1"></i> Citizen Reviews & Issue Log (${asset.comments.length})</span>
+            </h4>
+
+            <!-- Inline Quick Comment Form -->
+            <form onsubmit="submitAssetComment(event, '${asset.id}')" class="bg-teal-50/60 p-3 rounded-xl border border-teal-200/80 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold text-teal-950">Post Live Audit Comment</span>
+                <div class="flex items-center gap-1" id="inspector-stars">
+                  ${[1,2,3,4,5].map(num => `
+                    <button type="button" onclick="setInspectorRating(${num}, '${asset.id}')" class="text-sm ${num <= inspectorStarRating ? 'text-amber-400' : 'text-slate-300'}">
+                      <i class="fa-solid fa-star"></i>
+                    </button>
+                  `).join("")}
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <input type="text" id="insp-user-name" required placeholder="Your Name" class="text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-civic-teal" />
+                <select id="insp-issue-type" class="text-xs bg-white border border-slate-300 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-civic-teal">
+                  <option value="Cleanliness & Hygiene">Cleanliness & Hygiene</option>
+                  <option value="Maintenance Needed">Maintenance Needed</option>
+                  <option value="Positive Appreciation">Positive Appreciation</option>
+                  <option value="Fund Audit Note">Fund Audit Note</option>
+                </select>
+              </div>
+              <div class="flex gap-2">
+                <input type="text" id="insp-comment-text" required placeholder="Share washroom cleanliness, bus status or issue..." class="flex-1 text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-civic-teal" />
+                <button type="submit" class="bg-civic-teal hover:bg-teal-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition shrink-0">
+                  Post
+                </button>
+              </div>
+            </form>
+
+            <!-- Comments List -->
+            <div class="space-y-2">
+              ${commentsHtml}
+            </div>
+          </div>
+
+        </div>
+      `;
+    }
+
+    function setInspectorRating(num, assetId) {
+      inspectorStarRating = num;
+      renderAssetInspector(assetId);
+    }
+
+    function submitAssetComment(event, assetId) {
+      event.preventDefault();
+      const asset = civicAssets.find(a => a.id === assetId);
+      if (!asset) return;
+
+      const userName = document.getElementById("insp-user-name").value.trim();
+      const issueType = document.getElementById("insp-issue-type").value;
+      const commentText = document.getElementById("insp-comment-text").value.trim();
+
+      if (!userName || !commentText) return;
+
+      asset.comments.unshift({
+        user: userName,
+        role: "Verified Citizen",
+        rating: inspectorStarRating,
+        type: issueType,
+        text: commentText,
+        time: "Just now",
+        upvotes: 1
+      });
+
+      const totalStars = asset.comments.reduce((sum, c) => sum + c.rating, 0);
+      asset.rating = Number((totalStars / asset.comments.length).toFixed(1));
+
+      saveCivicAssets();
+      renderAssetInspector(assetId);
+      showToast("Civic Feedback Published", `Your review for ${asset.name} is now live on the public ledger.`);
+    }
+
+    // =========================================================
+    // VIEW 2: PUBLIC ASSETS DIRECTORY RENDERER
+    // =========================================================
+    function quickFilterDir(cat) {
+      document.getElementById("dir-category").value = cat;
+      renderDirectory();
+    }
+
+    function renderDirectory() {
+      const search = document.getElementById("dir-search").value.toLowerCase();
+      const cat = document.getElementById("dir-category").value;
+      const grid = document.getElementById("directory-grid");
+
+      const filtered = civicAssets.filter(a => {
+        const matchCat = cat === "ALL" || a.category === cat;
+        const matchSearch = a.name.toLowerCase().includes(search) ||
+                            a.zone.toLowerCase().includes(search) ||
+                            a.ward.toLowerCase().includes(search) ||
+                            a.category.toLowerCase().includes(search);
+        return matchCat && matchSearch;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full bg-white p-8 rounded-2xl border border-slate-200 text-center text-slate-500 text-sm">No public assets matched your search criteria.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(asset => {
+        const meta = getCategoryMeta(asset.category);
+        return `
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between hover:shadow-md transition">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2.5">
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full border ${meta.badgeClass}">
+                  <i class="fa-solid ${meta.icon}"></i> ${asset.category}
+                </span>
+                ${getStatusBadge(asset.status)}
+              </div>
+
+              <h3 class="font-display font-bold text-base text-civic-navy">${asset.name}</h3>
+              <p class="text-xs text-slate-500 mt-1"><i class="fa-solid fa-location-dot text-civic-teal mr-1"></i> ${asset.zone} • ${asset.ward}</p>
+
+              <div class="grid grid-cols-2 gap-2 my-3.5 p-2.5 bg-slate-50 rounded-xl border border-slate-100 text-xs">
+                <div>
+                  <span class="text-[10px] text-slate-400 block">Public Funds</span>
+                  <strong class="text-civic-navy font-display">${asset.allocatedBudget}</strong>
+                </div>
+                <div>
+                  <span class="text-[10px] text-slate-400 block">Hygiene / Rating</span>
+                  <strong class="text-amber-600"><i class="fa-solid fa-star"></i> ${asset.rating.toFixed(1)} / 5.0</strong>
+                </div>
+              </div>
+
+              <p class="text-xs text-slate-600 mb-3"><span class="font-semibold text-slate-700">Access / Fee:</span> ${asset.feeInfo}</p>
+            </div>
+
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+              <span class="text-[11px] text-slate-500"><i class="fa-regular fa-comment-dots mr-1"></i> ${asset.comments.length} Citizen Comments</span>
+              <button onclick="jumpToMapAsset('${asset.id}')" class="bg-civic-navy hover:bg-civic-teal text-white text-xs font-semibold px-3.5 py-2 rounded-xl transition">
+                View on Map & Comment <i class="fa-solid fa-arrow-right ml-1"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function jumpToMapAsset(assetId) {
+      switchTab("map");
+      setMapCategory("ALL");
+      document.getElementById("map-zone-filter").value = "ALL";
+      applyMapFilters();
+      setTimeout(() => {
+        selectAssetOnMap(assetId, true);
+        document.getElementById("view-map").scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 150);
+    }
+
+    // =========================================================
+    // VIEW 3: PUBLIC FUNDS CHART, LEDGER TABLE & CSV EXPORT
+    // =========================================================
+    function initBudgetChart() {
+      const ctx = document.getElementById("budgetChart");
+      if (!ctx) return;
+      if (budgetChartInstance) {
+        budgetChartInstance.destroy();
+      }
+
+      budgetChartInstance = new Chart(ctx, {
+        type: "doughnut",
+        data: {
+          labels: [
+            "Roads, Bridges & Elevated Corridors",
+            "Water Supply & Storm Drainage",
+            "Public Health & Hospitals (VS / Nikol)",
+            "AMTS / Janmarg BRTS & Sanitation",
+            "Gardens, Sports & Civic Amenities",
+            "Admin, Education & Heritage"
+          ],
+          datasets: [{
+            data: [4650, 3820, 2410, 2980, 1940, 2718],
+            backgroundColor: [
+              "#F59E0B",
+              "#0D7377",
+              "#E11D48",
+              "#2563EB",
+              "#10B981",
+              "#0B1F3A"
+            ],
+            borderWidth: 2,
+            borderColor: "#ffffff"
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: "bottom",
+              labels: {
+                boxWidth: 11,
+                font: { size: 11, family: "Inter" }
+              }
+            }
+          },
+          cutout: "62%"
+        }
+      });
+    }
+
+    function getFilteredLedgerRows() {
+      const search = document.getElementById("ledger-search").value.toLowerCase();
+      const zone = document.getElementById("ledger-zone").value;
+      return civicAssets.filter(a => {
+        const matchZone = zone === "ALL" || a.zone === zone;
+        const matchSearch = a.name.toLowerCase().includes(search) ||
+                            a.contractor.toLowerCase().includes(search) ||
+                            a.id.toLowerCase().includes(search);
+        return matchZone && matchSearch;
+      });
+    }
+
+    function renderFundsLedger() {
+      const tbody = document.getElementById("funds-ledger-body");
+      const rows = getFilteredLedgerRows();
+
+      tbody.innerHTML = rows.map(a => `
+        <tr class="hover:bg-slate-50/90 transition">
+          <td class="py-3.5 px-4">
+            <p class="font-bold text-civic-navy">${a.name}</p>
+            <span class="text-[11px] font-mono text-slate-400">${a.id} • ${a.category}</span>
+          </td>
+          <td class="py-3.5 px-4">
+            <p class="font-semibold text-slate-700">${a.zone}</p>
+            <p class="text-[11px] text-slate-500">${a.ward}</p>
+          </td>
+          <td class="py-3.5 px-4 font-display font-bold text-civic-navy">${a.allocatedBudget}</td>
+          <td class="py-3.5 px-4">
+            <div class="flex items-center gap-2">
+              <div class="w-16 bg-slate-200 rounded-full h-1.5">
+                <div class="bg-civic-teal h-1.5 rounded-full" style="width: ${a.utilizationPct}%"></div>
+              </div>
+              <span class="font-semibold text-xs text-slate-700">${a.utilizationPct}%</span>
+            </div>
+          </td>
+          <td class="py-3.5 px-4 text-xs text-slate-700">${a.contractor}</td>
+          <td class="py-3.5 px-4">
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <i class="fa-solid fa-file-shield"></i> CAG / AMC Audited
+            </span>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function exportLedgerCSV() {
+      const rows = getFilteredLedgerRows();
+      const headers = ["Tender_ID", "Project_Name", "Category", "Zone", "Ward", "Allocated_Budget", "Spent_Budget", "Utilization_Pct", "Contractor", "Status"];
+      const csvLines = [headers.join(",")];
+
+      rows.forEach(r => {
+        const line = [
+          `"${r.id}"`,
+          `"${r.name.replace(/"/g, '""')}"`,
+          `"${r.category}"`,
+          `"${r.zone}"`,
+          `"${r.ward}"`,
+          `"${r.allocatedBudget}"`,
+          `"${r.spentBudget}"`,
+          `${r.utilizationPct}%`,
+          `"${r.contractor.replace(/"/g, '""')}"`,
+          `"${r.status}"`
+        ];
+        csvLines.push(line.join(","));
+      });
+
+      const blob = new Blob([csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "AMC_Ahmedabad_Public_Funds_Audit_2026_27.csv";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("Audit Ledger Exported", `Downloaded CSV with ${rows.length} verified AMC project records.`);
+    }
+
+    // =========================================================
+    // VIEW 4: GLOBAL REPORT & FEEDBACK WALL
+    // =========================================================
+    function populateReportAssetDropdown() {
+      const sel = document.getElementById("rep-asset-select");
+      sel.innerHTML = civicAssets.map(a => `<option value="${a.id}">${a.name} (${a.zone})</option>`).join("");
+    }
+
+    function setGlobalRating(num) {
+      globalStarRating = num;
+      document.getElementById("global-rating-label").textContent = `${num} / 5 Stars`;
+      const stars = document.querySelectorAll(".g-star");
+      stars.forEach((btn, idx) => {
+        if (idx < num) {
+          btn.classList.remove("text-slate-300");
+          btn.classList.add("text-amber-400");
+        } else {
+          btn.classList.add("text-slate-300");
+          btn.classList.remove("text-amber-400");
+        }
+      });
+    }
+
+    function handleGlobalReportSubmit(event) {
+      event.preventDefault();
+      const assetId = document.getElementById("rep-asset-select").value;
+      const name = document.getElementById("rep-name").value.trim();
+      const type = document.getElementById("rep-type").value;
+      const text = document.getElementById("rep-comment").value.trim();
+
+      const asset = civicAssets.find(a => a.id === assetId);
+      if (!asset || !name || !text) return;
+
+      asset.comments.unshift({
+        user: name,
+        role: "Citizen Reporter",
+        rating: globalStarRating,
+        type: type,
+        text: text,
+        time: "Just now",
+        upvotes: 1
+      });
+
+      const totalStars = asset.comments.reduce((sum, c) => sum + c.rating, 0);
+      asset.rating = Number((totalStars / asset.comments.length).toFixed(1));
+
+      saveCivicAssets();
+      document.getElementById("rep-comment").value = "";
+      renderGlobalCommentsFeed();
+      showToast("Docket Generated #AMC-2026", `Feedback logged under ${asset.name}.`);
+    }
+
+    function renderGlobalCommentsFeed() {
+      const feed = document.getElementById("global-comments-feed");
+      const allComments = [];
+      civicAssets.forEach(asset => {
+        asset.comments.forEach((c, idx) => {
+          allComments.push({
+            assetId: asset.id,
+            assetName: asset.name,
+            zone: asset.zone,
+            category: asset.category,
+            commentIdx: idx,
+            ...c
+          });
+        });
+      });
+
+      feed.innerHTML = allComments.map(item => `
+        <div class="pt-3 first:pt-0">
+          <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-bold text-civic-navy cursor-pointer hover:underline" onclick="jumpToMapAsset('${item.assetId}')">
+                <i class="fa-solid fa-location-dot text-civic-teal mr-1"></i> ${item.assetName} <span class="text-slate-400 font-normal">(${item.zone})</span>
+              </span>
+              <span class="text-[11px] text-slate-400">${item.time}</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-amber-400 text-xs">${"★".repeat(item.rating)}${"☆".repeat(5 - item.rating)}</span>
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700">${item.type}</span>
+              </div>
+              <button onclick="upvoteComment('${item.assetId}', ${item.commentIdx})" class="text-[11px] font-bold text-civic-teal hover:bg-teal-50 px-2.5 py-0.5 rounded-lg border border-teal-200 transition">
+                <i class="fa-solid fa-thumbs-up mr-1"></i> Verify (${item.upvotes || 0})
+              </button>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-700">${item.text}</p>
+            <p class="text-[11px] text-slate-500">Posted by <strong>${item.user}</strong></p>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    // Boot Application on Window Load
+    window.addEventListener("DOMContentLoaded", () => {
+      updateLiveTopStats();
+      initAhmedabadMap();
+      renderAssetInspector(selectedAssetId);
+      renderDirectory();
+      renderFundsLedger();
+      populateReportAssetDropdown();
+      renderGlobalCommentsFeed();
+    });
+  </script>
+</body>
+</html>
